@@ -3,232 +3,293 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MathBoard Pro - Final</title>
+    <title>MathBoard Pro - Resize & Magic Colors</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Nunito:wght@400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap');
 
         body {
-            margin: 0;
-            overflow: hidden;
+            margin: 0; overflow: hidden;
             font-family: 'Nunito', sans-serif;
             background-color: #f3f4f6;
             user-select: none;
         }
 
-        /* TOGGLE BUTTON (КӨЗ) */
+        /* --- UI COMPONENTS --- */
         .toggle-btn {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            width: 45px; height: 45px;
-            background: white;
+            position: fixed; top: 20px; left: 20px;
+            width: 40px; height: 40px;
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
             border-radius: 50%;
             display: flex; justify-content: center; align-items: center;
             box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-            cursor: pointer;
-            z-index: 200; /* Панельден жоғары */
-            color: #4b5563;
+            cursor: pointer; z-index: 200; color: #4b5563;
             transition: all 0.3s;
         }
-        .toggle-btn:hover { background: #f3f4f6; transform: scale(1.1); }
+        .toggle-btn:hover { transform: scale(1.1); background: rgba(255, 255, 255, 0.5); }
 
-        /* TOOLBAR ANIMATION */
+        /* TOOLBAR */
         .glass-toolbar {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            background: rgba(255, 255, 255, 0.35); 
+            backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
             z-index: 100;
             transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55), opacity 0.3s;
+            max-height: 90vh; overflow-y: auto; overflow-x: visible;
         }
-        
-        /* Скрыть етілген кезде */
-        .glass-toolbar.hidden-panel {
-            transform: translate(-50%, -200%);
-            opacity: 0;
-            pointer-events: none;
-        }
+        .glass-toolbar.hidden-panel { transform: translate(-200%, -50%); opacity: 0; pointer-events: none; }
+        .glass-toolbar::-webkit-scrollbar { width: 0px; background: transparent; }
 
-        #main-container {
-            width: 100vw;
-            height: 100vh;
-            overflow-y: auto; /* Скролл бар */
-            position: relative;
+        /* SHAPES MENU */
+        #shapes-menu {
+            position: fixed; left: 90px; top: 50%; transform: translateY(-50%);
+            width: 280px; 
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(25px);
+            border-radius: 16px; border: 1px solid rgba(200,200,200,0.5);
+            padding: 15px; display: none; flex-direction: column; gap: 10px;
+            box-shadow: 10px 10px 30px rgba(0,0,0,0.15); overflow-y: auto; max-height: 80vh; z-index: 201;
         }
+        .shape-category { font-weight: bold; font-size: 12px; color: #6b7280; margin-top: 10px; margin-bottom: 5px; border-bottom: 1px solid #e5e7eb; }
+        .shape-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .shape-btn {
+            width: 100%; aspect-ratio: 1; background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+            display: flex; justify-content: center; align-items: center; cursor: pointer; transition: all 0.2s;
+        }
+        .shape-btn:hover { background: #eff6ff; border-color: #3b82f6; transform: scale(1.1); }
+        .shape-btn svg { width: 24px; height: 24px; stroke: #374151; stroke-width: 2; fill: none; }
 
+        #main-container { width: 100vw; height: 100vh; overflow-y: auto; position: relative; }
+
+        /* BACKGROUND */
         #content-wrapper {
-            position: relative;
-            width: 100%;
-            min-height: 100vh;
+            position: relative; width: 100%; min-height: 100vh;
             background-color: #fdfbf7; 
-            background-image: 
-                linear-gradient(#e1e4e8 1px, transparent 1px),
-                linear-gradient(90deg, #e1e4e8 1px, transparent 1px);
-            background-size: 40px 40px;
-            transition: background 0.5s;
-            padding-bottom: 100px; /* Төменгі батырмаға орын */
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+            padding-bottom: 100px;
         }
-
         #content-wrapper.dark-mode {
             background-color: #111827;
-            background-image: 
-                linear-gradient(#1f2937 1px, transparent 1px),
-                linear-gradient(90deg, #1f2937 1px, transparent 1px);
+            background-image: radial-gradient(#374151 1px, transparent 1px);
+        }
+        #content-wrapper.grid-mode {
+            background-image: linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        #content-wrapper.dark-mode.grid-mode {
+            background-image: linear-gradient(#374151 1px, transparent 1px), linear-gradient(90deg, #374151 1px, transparent 1px);
         }
 
-        /* ЕСЕП ШАРТЫ */
-        #problem-area {
-            width: 100%;
-            display: none;
-            justify-content: center;
-            padding-top: 20px;
-            padding-bottom: 20px;
-            position: relative;
-            z-index: 5;
+        /* --- DRAGGABLE & RESIZABLE OBJECTS --- */
+        #objects-layer { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 20; /* Canvas үстінде */
+            pointer-events: none; 
         }
 
-        .problem-card {
-            background: white;
-            padding: 10px;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-            max-width: 90%;
-            position: relative;
-            border: 1px solid #e5e7eb;
+        .object-wrapper {
+            position: absolute; display: inline-block;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            cursor: grab; pointer-events: auto;
+            border: 1px solid transparent; /* Selection border placeholder */
+            min-width: 50px; min-height: 50px;
+        }
+        .object-wrapper img { 
+            display: block; width: 100%; height: 100%; 
+            pointer-events: none; user-select: none;
+        }
+        /* Hover effect */
+        .object-wrapper:hover { border: 1px dashed #3b82f6; }
+
+        /* Delete Button */
+        .delete-obj-btn {
+            position: absolute; top: -12px; right: -12px;
+            width: 24px; height: 24px; background: #ef4444; color: white;
+            border-radius: 50%; border: 2px solid white; cursor: pointer;
+            display: none; justify-content: center; align-items: center;
+            font-size: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 25;
         }
         
-        .problem-card img {
-            max-width: 100%; height: auto;
-            border-radius: 4px; display: block;
+        /* Resize Handle (Төменгі оң жақ бұрыш) */
+        .resize-handle {
+            position: absolute; bottom: -6px; right: -6px;
+            width: 14px; height: 14px;
+            background: #3b82f6; border: 2px solid white;
+            border-radius: 50%; cursor: nwse-resize;
+            display: none; z-index: 25;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
         }
 
-        .pin-icon {
-            position: absolute; top: -15px; left: 50%;
-            transform: translateX(-50%); color: #ef4444;
-            font-size: 24px; z-index: 10;
+        .object-wrapper:hover .delete-obj-btn,
+        .object-wrapper:hover .resize-handle { display: flex; }
+
+        /* GEOGEBRA */
+        #geogebra-container {
+            position: absolute; top: 100px; left: 200px;
+            width: 600px; height: 450px;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px);
+            border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            z-index: 60; overflow: hidden; display: none;
+            border: 1px solid rgba(255,255,255,0.6); resize: both; overflow: auto;
+        }
+        .geo-header {
+            width: 100%; height: 32px; background: rgba(243, 244, 246, 0.9);
+            cursor: move; display: flex; justify-content: space-between; align-items: center;
+            padding: 0 12px; border-bottom: 1px solid #e5e7eb;
         }
 
-        /* LAYERS */
-        #objects-layer {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            z-index: 5; pointer-events: none;
-        }
-        .draggable-img {
-            position: absolute; cursor: grab;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            max-width: 500px; pointer-events: auto;
-        }
-        .draggable-img:hover { border: 2px dashed #3b82f6; }
-
-        canvas {
-            display: block; position: absolute; top: 0; left: 0; z-index: 10;
-        }
+        /* CANVAS */
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 10; }
         .move-mode canvas { pointer-events: none; }
 
-        /* EXTEND BUTTON - ЕҢ АСТЫНДА */
-        .extend-container {
-            position: absolute;
-            bottom: 30px;
-            left: 0; 
-            width: 100%;
-            display: flex;
-            justify-content: center;
-            z-index: 50;
-        }
-
+        /* EXTEND BUTTON */
+        .extend-container { position: absolute; bottom: 30px; left: 0; width: 100%; display: flex; justify-content: center; z-index: 50; }
         .extend-btn {
-            padding: 10px 25px;
-            background: #3b82f6; color: white; border-radius: 30px;
-            font-weight: bold; cursor: pointer;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-            transition: transform 0.2s;
+            padding: 10px 25px; background: rgba(59, 130, 246, 0.85); backdrop-filter: blur(5px);
+            color: white; border-radius: 30px; font-weight: bold; cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); border: 1px solid rgba(255,255,255,0.2);
         }
-        .extend-btn:hover { transform: scale(1.05); }
 
-        /* Button styles & Colors */
-        .tool-btn.active { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; transform: translateY(-2px); }
-        .lava-btn { background: linear-gradient(45deg, #ff0000, #ffae00); border: 2px solid white; }
-        .galaxy-btn { background: linear-gradient(45deg, #240090, #ff00ea); border: 2px solid white; }
-        
-        .size-box {
-            background: #f1f5f9; padding: 4px; border-radius: 8px;
-            display: flex; align-items: center; gap: 8px; font-weight: bold; color: #334155;
+        /* TOOLBAR STYLES */
+        .tool-btn { transition: all 0.2s; background: rgba(255,255,255,0.4); border: 1px solid transparent;}
+        .tool-btn:hover { background: rgba(255,255,255,0.8); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .tool-btn.active { 
+            background: rgba(59, 130, 246, 0.8); color: white; 
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3); border: 1px solid rgba(255,255,255,0.3);
         }
-        .size-btn { width: 24px; height: 24px; background: white; border-radius: 4px; cursor: pointer; }
+        
+        /* MAGIC COLORS BUTTONS */
+        .gradient-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid white; cursor: pointer; transition: transform 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .gradient-btn:hover { transform: scale(1.2); }
+        
+        .g-lava { background: linear-gradient(135deg, #ff0000, #ffae00); }
+        .g-galaxy { background: linear-gradient(135deg, #240090, #ff00ea); }
+        .g-ocean { background: linear-gradient(135deg, #00c6ff, #0072ff); }
+        .g-forest { background: linear-gradient(135deg, #56ab2f, #a8e063); }
+        .g-sunset { background: linear-gradient(135deg, #f12711, #f5af19); }
+
+        .divider { width: 100%; height: 1px; background: rgba(0,0,0,0.1); margin: 6px 0; }
+        .size-control-box {
+            background: rgba(255, 255, 255, 0.3); border-radius: 8px; padding: 4px;
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        #toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); color: white; padding: 10px 20px; border-radius: 30px;
+            z-index: 300; opacity: 0; transition: opacity 0.5s; pointer-events: none; font-size: 14px;
+        }
     </style>
 </head>
 <body>
 
-    <button onclick="togglePanel()" class="toggle-btn" title="Панельді жасыру/көрсету">
+    <div id="toast">Хабарлама</div>
+
+    <button onclick="togglePanel()" class="toggle-btn" title="Панельді жасыру">
         <i class="fas fa-eye" id="toggle-icon"></i>
     </button>
 
-    <div id="toolbar" class="glass-toolbar fixed top-6 left-1/2 transform -translate-x-1/2 px-4 py-2 rounded-2xl flex items-center gap-3 overflow-x-auto max-w-[95vw]">
+    <div id="toolbar" class="glass-toolbar fixed left-6 top-1/2 transform -translate-y-1/2 p-3 rounded-2xl flex flex-col items-center gap-3">
+        <button onclick="toggleDarkMode()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600" title="Түнгі режим"><i class="fas fa-moon"></i></button>
+        <button onclick="toggleGrid()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600" title="Тор көз"><i class="fas fa-border-all"></i></button>
+        <div class="divider"></div>
+        <button onclick="setTool('move')" id="btn-move" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500" title="Жылжыту (Қол)"><i class="fas fa-hand-paper"></i></button>
+        <div class="flex flex-col gap-2 p-1 rounded-lg" style="background: rgba(255,255,255,0.15);">
+            <button onclick="setTool('pen')" id="btn-pen" class="tool-btn active w-10 h-10 rounded-lg flex items-center justify-center text-gray-500"><i class="fas fa-pen"></i></button>
+            <button onclick="setTool('calligraphy')" id="btn-calligraphy" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500"><i class="fas fa-pen-nib"></i></button>
+            <button onclick="setTool('marker')" id="btn-marker" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500"><i class="fas fa-highlighter"></i></button>
+        </div>
+        <button onclick="setTool('eraser')" id="btn-eraser" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-red-500"><i class="fas fa-eraser"></i></button>
+        <div class="divider"></div>
+        <div class="size-control-box">
+            <button class="w-6 h-6 bg-white/60 hover:bg-white rounded text-xs font-bold shadow-sm" onclick="changeSize(1)">+</button>
+            <span id="sizeDisplay" class="text-xs font-bold text-gray-700">3</span>
+            <button class="w-6 h-6 bg-white/60 hover:bg-white rounded text-xs font-bold shadow-sm" onclick="changeSize(-1)">-</button>
+        </div>
         
-        <button onclick="toggleDarkMode()" id="btn-theme" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100"><i class="fas fa-moon"></i></button>
-
-        <div class="w-px h-8 bg-gray-300 mx-1"></div>
-
-        <button onclick="setTool('move')" id="btn-move" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-blue-600" title="Жылжыту"><i class="fas fa-arrows-alt"></i></button>
-
-        <div class="w-px h-8 bg-gray-300 mx-1"></div>
-
-        <div class="flex gap-1">
-            <button onclick="setTool('pen')" id="btn-pen" class="tool-btn active w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-blue-600"><i class="fas fa-pen"></i></button>
-            <button onclick="setTool('calligraphy')" id="btn-calligraphy" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-purple-600"><i class="fas fa-pen-nib"></i></button>
-            <button onclick="setTool('marker')" id="btn-marker" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-yellow-600"><i class="fas fa-highlighter"></i></button>
-            <button onclick="setTool('eraser')" id="btn-eraser" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-red-500"><i class="fas fa-eraser"></i></button>
+        <div class="flex flex-col items-center gap-2 mt-1">
+            <input type="color" id="colorPicker" value="#1e293b" onchange="setSolidColor(this.value)" class="w-8 h-8 rounded-full border-2 border-white/50 shadow-sm cursor-pointer mb-1">
+            <div class="flex gap-1">
+                <button class="gradient-btn g-lava" onclick="setMagicColor('lava')" title="Лава"></button>
+                <button class="gradient-btn g-galaxy" onclick="setMagicColor('galaxy')" title="Галактика"></button>
+            </div>
+            <div class="flex gap-1">
+                <button class="gradient-btn g-ocean" onclick="setMagicColor('ocean')" title="Мұхит"></button>
+                <button class="gradient-btn g-forest" onclick="setMagicColor('forest')" title="Орман"></button>
+            </div>
         </div>
 
-        <div class="w-px h-8 bg-gray-300 mx-1"></div>
-
-        <div class="size-box">
-            <button class="size-btn" onclick="changeSize(-1)">-</button>
-            <span id="sizeDisplay" class="w-4 text-center">3</span>
-            <button class="size-btn" onclick="changeSize(1)">+</button>
-        </div>
-
-        <div class="w-px h-8 bg-gray-300 mx-1"></div>
-
-        <div class="flex items-center gap-2">
-            <input type="color" id="colorPicker" value="#1e293b" onchange="setSolidColor(this.value)" class="w-8 h-8 rounded-full border border-gray-300 cursor-pointer">
-            <button class="lava-btn w-6 h-6 rounded-full" onclick="setMagicColor('lava')"></button>
-            <button class="galaxy-btn w-6 h-6 rounded-full" onclick="setMagicColor('galaxy')"></button>
-        </div>
-
-        <div class="w-px h-8 bg-gray-300 mx-1"></div>
-
-        <label class="tool-btn px-3 h-10 rounded-lg flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-100 font-bold text-xs gap-2 cursor-pointer border border-indigo-200">
-            <i class="fas fa-file-image text-lg"></i> <span>Есеп</span>
-            <input type="file" accept="image/*" class="hidden" onchange="handleProblemImage(this)">
+        <div class="divider"></div>
+        <label class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-indigo-600 cursor-pointer" title="Есепті жүктеу">
+            <i class="fas fa-file-invoice"></i>
+            <input type="file" accept="image/*" class="hidden" onchange="handleAddImage(this, true)">
+        </label>
+        
+        <label class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600 cursor-pointer" title="Сурет жүктеу">
+            <i class="fas fa-image"></i>
+            <input type="file" accept="image/*" class="hidden" onchange="handleAddImage(this, false)">
         </label>
 
-        <div class="flex gap-1">
-            <label class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer">
-                <i class="fas fa-image"></i>
-                <input type="file" accept="image/*" class="hidden" onchange="handleFloatingImage(this)">
-            </label>
-            <button onclick="downloadPDF()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-red-600 bg-red-50 hover:bg-red-100" title="PDF Жүктеу"><i class="fas fa-file-pdf"></i></button>
-            <button onclick="clearCanvas()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-red-500 hover:bg-red-50"><i class="fas fa-trash-alt"></i></button>
+        <button onclick="toggleShapesMenu()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-blue-600 font-bold" title="Геометриялық фигуралар">
+            <i class="fas fa-shapes"></i>
+        </button>
+        <button onclick="toggleGeoGebra()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-green-600 font-bold" title="GeoGebra">GGB</button>
+        <div class="divider"></div>
+        <button onclick="downloadPDF()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-red-600" title="PDF Жүктеу"><i class="fas fa-file-pdf"></i></button>
+        <button onclick="clearCanvas()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500" title="Тазалау"><i class="fas fa-trash-alt"></i></button>
+    </div>
+
+    <div id="shapes-menu">
+        <div class="flex justify-between items-center mb-2">
+            <span class="font-bold text-gray-700">Фигуралар</span>
+            <i class="fas fa-times cursor-pointer text-gray-400 hover:text-red-500" onclick="toggleShapesMenu()"></i>
         </div>
+        <div class="shape-category">2D Негізгі</div>
+        <div class="shape-grid">
+            <button class="shape-btn" onclick="addShape('line')" title="Түзу"><svg viewBox="0 0 24 24"><line x1="2" y1="22" x2="22" y2="2" /></svg></button>
+            <button class="shape-btn" onclick="addShape('angle')" title="Бұрыш"><svg viewBox="0 0 24 24"><path d="M22 22 L2 22 L22 2" /></svg></button>
+            <button class="shape-btn" onclick="addShape('triangle')" title="Үшбұрыш"><svg viewBox="0 0 24 24"><path d="M12 2 L2 22 L22 22 Z" /></svg></button>
+            <button class="shape-btn" onclick="addShape('square')" title="Квадрат"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" /></svg></button>
+            <button class="shape-btn" onclick="addShape('rect')" title="Тіктөртбұрыш"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" /></svg></button>
+            <button class="shape-btn" onclick="addShape('circle')" title="Шеңбер"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg></button>
+            <button class="shape-btn" onclick="addShape('parallelogram')" title="Параллелограмм"><svg viewBox="0 0 24 24"><path d="M5 20 L2 4 L19 4 L22 20 Z" /></svg></button>
+            <button class="shape-btn" onclick="addShape('trapezoid')" title="Трапеция"><svg viewBox="0 0 24 24"><path d="M5 20 L8 4 L16 4 L19 20 Z" /></svg></button>
+            <button class="shape-btn" onclick="addShape('rhombus')" title="Ромб"><svg viewBox="0 0 24 24"><path d="M12 2 L2 12 L12 22 L22 12 Z" /></svg></button>
+        </div>
+        <div class="shape-category">Құралдар</div>
+        <div class="shape-grid">
+            <button class="shape-btn" onclick="addShape('vector')" title="Вектор"><svg viewBox="0 0 24 24"><defs><marker id="h" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#374151" /></marker></defs><line x1="2" y1="22" x2="20" y2="4" stroke="currentColor" marker-end="url(#h)" /></svg></button>
+            <button class="shape-btn" onclick="addShape('coords')" title="Координат жүйесі"><svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2 L10 5 M12 2 L14 5 M22 12 L19 10 M22 12 L19 14" fill="none"/></svg></button>
+        </div>
+        <div class="shape-category">3D Кеңістік</div>
+        <div class="shape-grid">
+            <button class="shape-btn" onclick="addShape('cube')" title="Куб"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16.5 L21 7.5 L16.5 3 L7.5 3 L3 7.5 L3 16.5 L7.5 21 L16.5 21 Z M3 7.5 L21 7.5 M16.5 3 L16.5 21 M7.5 21 L7.5 13 M7.5 13 L3 16.5 M7.5 13 L21 16.5" stroke-dasharray="0"/></svg></button>
+            <button class="shape-btn" onclick="addShape('pyramid3')" title="Пирамида (үшбұрыш)"><svg viewBox="0 0 24 24"><path d="M12 2 L2 20 L22 20 Z M12 2 L12 20" fill="none"/><line x1="12" y1="20" x2="22" y2="20" stroke-dasharray="2,2"/><line x1="2" y1="20" x2="16" y2="14" stroke-dasharray="2,2"/><line x1="16" y1="14" x2="22" y2="20" stroke-dasharray="2,2"/><line x1="12" y1="2" x2="16" y2="14" stroke-dasharray="2,2"/></svg></button>
+            <button class="shape-btn" onclick="addShape('pyramid4')" title="Пирамида (төртбұрыш)"><svg viewBox="0 0 24 24"><path d="M12 2 L2 20 L16 22 L22 14 Z" fill="none"/><line x1="2" y1="20" x2="16" y2="22"/><line x1="12" y1="2" x2="16" y2="22"/><line x1="12" y1="2" x2="22" y2="14" stroke-dasharray="2,2"/><line x1="2" y1="20" x2="22" y2="14" stroke-dasharray="2,2"/></svg></button>
+            <button class="shape-btn" onclick="addShape('prism')" title="Призма"><svg viewBox="0 0 24 24"><path d="M8 2 L16 2 L20 6 L12 6 Z M8 2 L8 18 L16 18 L16 2 M16 18 L20 22 L20 6 M8 18 L12 22 L20 22 M12 22 L12 6" stroke-dasharray="2,2" stroke="currentColor" fill="none"/></svg></button>
+            <button class="shape-btn" onclick="addShape('cylinder')" title="Цилиндр"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="10" ry="3" /><path d="M2 5 L2 19" /><path d="M22 5 L22 19" /><path d="M2 19 A 10 3 0 0 0 22 19" /><path d="M2 19 A 10 3 0 0 1 22 19" stroke-dasharray="3,3" fill="none"/></svg></button>
+            <button class="shape-btn" onclick="addShape('cone')" title="Конус"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="19" rx="10" ry="3" fill="none" stroke="currentColor"/><path d="M2 19 L12 2 L22 19" fill="none"/><path d="M2 19 A 10 3 0 0 1 22 19" stroke-dasharray="3,3" stroke="white" stroke-width="2"/><path d="M2 19 A 10 3 0 0 1 22 19" stroke-dasharray="3,3" stroke="currentColor"/></svg></button>
+            <button class="shape-btn" onclick="addShape('sphere')" title="Сфера"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none"/><ellipse cx="12" cy="12" rx="10" ry="3" fill="none"/><path d="M12 2 A 3 10 0 0 1 12 22" stroke-dasharray="3,3" fill="none"/></svg></button>
+        </div>
+    </div>
+
+    <div id="geogebra-container">
+        <div class="geo-header" id="geo-header">
+            <span><i class="fas fa-chart-line mr-2"></i>GeoGebra Classic</span>
+            <i class="fas fa-times geo-close" onclick="toggleGeoGebra()"></i>
+        </div>
+        <iframe src="https://www.geogebra.org/classic?simple=true" style="width:100%; height:calc(100% - 32px); border:none;"></iframe>
     </div>
 
     <div id="main-container">
         <div id="content-wrapper">
-            <div id="problem-area">
-                <div class="problem-card">
-                    <i class="fas fa-thumbtack pin-icon"></i>
-                    <img id="problem-img-tag" src="" alt="Есеп">
-                </div>
-            </div>
-
             <div id="objects-layer"></div>
             <canvas id="whiteboard"></canvas>
-            
             <div class="extend-container">
                 <button onclick="extendCanvas()" class="extend-btn">
                     <i class="fas fa-arrow-down mr-2"></i> Тақтаны ұзарту
@@ -244,34 +305,218 @@
         const objectsLayer = document.getElementById('objects-layer');
         const sizeDisplay = document.getElementById('sizeDisplay');
         const toolbar = document.getElementById('toolbar');
-        const toggleIcon = document.getElementById('toggle-icon');
-        
+        const shapesMenu = document.getElementById('shapes-menu');
+        const geoContainer = document.getElementById('geogebra-container');
+        const toast = document.getElementById('toast');
+
         let painting = false;
         let currentTool = 'pen';
         let currentSize = 3; 
         let isDarkMode = false;
+        let isGridMode = false;
         let lastX = 0, lastY = 0;
         let isMagic = false;
         let magicType = ''; 
         let solidColor = '#1e293b';
 
-        // Бастапқы орнату
+        // --- RESIZE VARIABLES ---
+        let isResizing = false;
+        let currentResizeObj = null;
+        let startResizeX, startResizeY, startResizeWidth, startResizeHeight;
+
+        // --- SHAPE DEFINITIONS ---
+        const SHAPES = {
+            line: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><line x1="10" y1="90" x2="90" y2="10" stroke="black" stroke-width="4" stroke-linecap="round"/></svg>',
+            angle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M90 90 L10 90 L90 10" fill="none" stroke="black" stroke-width="4"/><path d="M40 90 A 30 30 0 0 1 35 70" fill="none" stroke="black" stroke-width="2"/></svg>',
+            triangle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10 L10 90 L90 90 Z" fill="none" stroke="black" stroke-width="4"/></svg>',
+            square: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="none" stroke="black" stroke-width="4"/></svg>',
+            rect: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100"><rect x="10" y="20" width="130" height="60" fill="none" stroke="black" stroke-width="4"/></svg>',
+            circle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="black" stroke-width="4"/></svg>',
+            parallelogram: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100"><path d="M40 90 L10 20 L110 20 L140 90 Z" fill="none" stroke="black" stroke-width="4"/></svg>',
+            trapezoid: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100"><path d="M30 90 L50 20 L100 20 L120 90 Z" fill="none" stroke="black" stroke-width="4"/></svg>',
+            rhombus: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10 L10 50 L50 90 L90 50 Z" fill="none" stroke="black" stroke-width="4"/></svg>',
+            vector: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="black" /></marker></defs><line x1="10" y1="90" x2="80" y2="20" stroke="black" stroke-width="4" marker-end="url(#arrow)" /></svg>',
+            coords: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><line x1="50" y1="5" x2="50" y2="95" stroke="black" stroke-width="2"/><line x1="5" y1="50" x2="95" y2="50" stroke="black" stroke-width="2"/><path d="M50 2 L45 10 M50 2 L55 10" stroke="black" stroke-width="2"/><path d="M98 50 L90 45 M98 50 L90 55" stroke="black" stroke-width="2"/></svg>',
+            cube: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M10 30 L40 10 L90 10 L90 60 L60 80 L10 80 Z" fill="none" stroke="black" stroke-width="3"/><line x1="10" y1="30" x2="60" y2="30" stroke="black" stroke-width="3"/><line x1="60" y1="30" x2="90" y2="10" stroke="black" stroke-width="3"/><line x1="60" y1="30" x2="60" y2="80" stroke="black" stroke-width="3"/><path d="M10 80 L40 60 L40 10" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="40" y1="60" x2="90" y2="60" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>',
+            cylinder: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150"><ellipse cx="50" cy="20" rx="40" ry="15" fill="none" stroke="black" stroke-width="3"/><path d="M10 20 L10 130" stroke="black" stroke-width="3"/><path d="M90 20 L90 130" stroke="black" stroke-width="3"/><path d="M10 130 A 40 15 0 0 0 90 130" fill="none" stroke="black" stroke-width="3"/><path d="M10 130 A 40 15 0 0 1 90 130" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>',
+            cone: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150"><ellipse cx="50" cy="130" rx="40" ry="15" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><path d="M10 130 A 40 15 0 0 0 90 130" fill="none" stroke="black" stroke-width="3"/><path d="M10 130 L50 10 L90 130" fill="none" stroke="black" stroke-width="3"/></svg>',
+            sphere: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="black" stroke-width="3"/><ellipse cx="50" cy="50" rx="45" ry="15" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>',
+            pyramid3: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10 L10 80 L90 80 Z" fill="none" stroke="black" stroke-width="3"/><line x1="50" y1="10" x2="50" y2="80" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="10" y1="80" x2="65" y2="65" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="90" y1="80" x2="65" y2="65" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="50" y1="10" x2="65" y2="65" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>',
+            pyramid4: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10 L10 80 L80 90 L90 60 Z" fill="none" stroke="black" stroke-width="3"/><line x1="10" y1="80" x2="80" y2="90" stroke="black" stroke-width="3"/><line x1="50" y1="10" x2="80" y2="90" stroke="black" stroke-width="3"/><path d="M10 80 L30 50 L90 60" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="50" y1="10" x2="30" y2="50" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>',
+            prism: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150"><path d="M10 10 L40 5 L80 30 L10 30 Z" fill="none" stroke="black" stroke-width="3"/><path d="M10 30 L10 120 L80 120 L80 30" fill="none" stroke="black" stroke-width="3"/><path d="M10 10 L10 100" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><path d="M10 100 L40 95 L80 120" fill="none" stroke="black" stroke-width="2" stroke-dasharray="5,5"/><line x1="40" y1="5" x2="40" y2="95" stroke="black" stroke-width="2" stroke-dasharray="5,5"/></svg>'
+        };
+
         function resizeCanvas() {
             canvas.width = window.innerWidth;
-            if(canvas.height < window.innerHeight) {
-                 canvas.height = window.innerHeight;
-            }
+            if(canvas.height < window.innerHeight) canvas.height = window.innerHeight;
         }
         window.onload = resizeCanvas;
-        window.onresize = () => {};
 
-        // --- PANEL TOGGLE ---
         function togglePanel() {
             toolbar.classList.toggle('hidden-panel');
-            toggleIcon.className = toolbar.classList.contains('hidden-panel') ? 'fas fa-eye-slash' : 'fas fa-eye';
+            document.getElementById('toggle-icon').className = toolbar.classList.contains('hidden-panel') ? 'fas fa-eye-slash' : 'fas fa-eye';
+            if(toolbar.classList.contains('hidden-panel')) shapesMenu.style.display = 'none';
         }
 
-        // --- TOOLS ---
+        function toggleShapesMenu() {
+            const isVisible = shapesMenu.style.display === 'flex';
+            shapesMenu.style.display = isVisible ? 'none' : 'flex';
+        }
+
+        // --- UNIFIED IMAGE/OBJECT ADDER (Problem & Shapes) ---
+        function handleAddImage(input, isProblem) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    addObjectToBoard(e.target.result, isProblem);
+                }
+                reader.readAsDataURL(input.files[0]);
+                input.value = ''; 
+            }
+        }
+
+        function addShape(type) {
+            const svgString = SHAPES[type];
+            if (!svgString) return;
+            const blob = new Blob([svgString], {type: 'image/svg+xml'});
+            const url = URL.createObjectURL(blob);
+            addObjectToBoard(url, false);
+            shapesMenu.style.display = 'none';
+            showToast("Фигура қосылды!");
+        }
+
+        function showToast(msg) {
+            toast.innerText = msg;
+            toast.style.opacity = 1;
+            setTimeout(() => { toast.style.opacity = 0; }, 2000);
+        }
+
+        window.addEventListener('paste', function(e) {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let index in items) {
+                const item = items[index];
+                if (item.kind === 'file' && item.type.includes('image/')) {
+                    const blob = item.getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = function(event) { addObjectToBoard(event.target.result, false); showToast("Сурет қойылды!"); };
+                    reader.readAsDataURL(blob);
+                }
+            }
+        });
+
+        // --- CREATE RESIZABLE/MOVABLE OBJECT ---
+        function addObjectToBoard(src, isProblem) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'object-wrapper';
+            
+            // Initial positioning
+            const scrollTop = document.getElementById('main-container').scrollTop;
+            const viewWidth = window.innerWidth;
+            wrapper.style.left = (viewWidth / 2 - 100) + 'px'; 
+            wrapper.style.top = (scrollTop + 150) + 'px';
+            wrapper.style.width = isProblem ? '400px' : '200px'; 
+            wrapper.style.height = 'auto'; // Let image define height initially
+
+            const img = document.createElement('img');
+            img.src = src;
+            img.crossOrigin = "Anonymous";
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'delete-obj-btn';
+            delBtn.innerHTML = '<i class="fas fa-times"></i>';
+            delBtn.onclick = function() { wrapper.remove(); };
+
+            // RESIZE HANDLE
+            const resizeHandle = document.createElement('div');
+            resizeHandle.className = 'resize-handle';
+            resizeHandle.onmousedown = function(e) {
+                e.stopPropagation(); // Don't trigger drag
+                startResize(e, wrapper);
+            };
+            resizeHandle.ontouchstart = function(e) {
+                e.stopPropagation();
+                startResize(e.touches[0], wrapper);
+            };
+
+            wrapper.appendChild(img);
+            wrapper.appendChild(delBtn);
+            wrapper.appendChild(resizeHandle);
+            
+            makeDraggable(wrapper);
+            objectsLayer.appendChild(wrapper);
+            setTool('move');
+        }
+
+        // --- RESIZE LOGIC ---
+        function startResize(e, wrapper) {
+            isResizing = true;
+            currentResizeObj = wrapper;
+            startResizeX = e.clientX;
+            startResizeY = e.clientY;
+            startResizeWidth = parseInt(document.defaultView.getComputedStyle(wrapper).width, 10);
+            startResizeHeight = parseInt(document.defaultView.getComputedStyle(wrapper).height, 10);
+            
+            window.addEventListener('mousemove', doResize);
+            window.addEventListener('mouseup', stopResize);
+            window.addEventListener('touchmove', doResizeTouch, {passive: false});
+            window.addEventListener('touchend', stopResize);
+        }
+
+        function doResize(e) {
+            if (!isResizing) return;
+            const width = startResizeWidth + (e.clientX - startResizeX);
+            const height = startResizeHeight + (e.clientY - startResizeY);
+            currentResizeObj.style.width = width + 'px';
+            currentResizeObj.style.height = height + 'px';
+        }
+        function doResizeTouch(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const width = startResizeWidth + (touch.clientX - startResizeX);
+            const height = startResizeHeight + (touch.clientY - startResizeY);
+            currentResizeObj.style.width = width + 'px';
+            currentResizeObj.style.height = height + 'px';
+        }
+
+        function stopResize() {
+            isResizing = false;
+            currentResizeObj = null;
+            window.removeEventListener('mousemove', doResize);
+            window.removeEventListener('mouseup', stopResize);
+            window.removeEventListener('touchmove', doResizeTouch);
+            window.removeEventListener('touchend', stopResize);
+        }
+
+        // --- GEOGEBRA ---
+        function toggleGeoGebra() {
+            if (geoContainer.style.display === 'block') {
+                geoContainer.style.display = 'none';
+            } else {
+                geoContainer.style.display = 'block';
+                geoContainer.style.top = (window.innerHeight/2 - 225) + 'px';
+                geoContainer.style.left = (window.innerWidth/2 - 300) + 'px';
+            }
+        }
+        dragElement(geoContainer, document.getElementById("geo-header"));
+
+        function dragElement(elmnt, handle) {
+            let pos1=0, pos2=0, pos3=0, pos4=0;
+            handle.onmousedown = dragMouseDown;
+            function dragMouseDown(e) {
+                e.preventDefault(); pos3=e.clientX; pos4=e.clientY;
+                document.onmouseup = closeDragElement; document.onmousemove = elementDrag;
+            }
+            function elementDrag(e) {
+                e.preventDefault();
+                pos1 = pos3 - e.clientX; pos2 = pos4 - e.clientY;
+                pos3 = e.clientX; pos4 = e.clientY;
+                elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+                elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+            }
+            function closeDragElement() { document.onmouseup=null; document.onmousemove=null; }
+        }
+
+        // --- TOOLS & DRAWING ---
         function setTool(tool) {
             currentTool = tool;
             document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
@@ -286,64 +531,42 @@
                 canvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
             }
         }
-
         function changeSize(delta) {
             currentSize += delta;
-            if (currentSize < 1) currentSize = 1;
-            if (currentSize > 6) currentSize = 6;
+            if (currentSize < 1) currentSize = 1; if (currentSize > 20) currentSize = 20;
             sizeDisplay.innerText = currentSize;
         }
-
-        function setSolidColor(val) { isMagic = false; solidColor = val; }
+        
+        // --- COLORS ---
+        function setSolidColor(val) { isMagic = false; solidColor = val; if(currentTool==='eraser'||currentTool==='move') setTool('pen');}
         function setMagicColor(type) { isMagic = true; magicType = type; if(currentTool==='eraser'||currentTool==='move') setTool('pen'); }
 
-        function getCurrentStyle() {
+        function getCurrentStyle(x, y) {
             if (!isMagic) return solidColor;
+            // Create a dynamic gradient based on canvas size for smooth effect
             const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-            if (magicType === 'lava') {
-                grad.addColorStop(0, '#ff0000'); grad.addColorStop(0.5, '#ff8800'); grad.addColorStop(1, '#ffff00');
-            } else {
-                grad.addColorStop(0, '#0f0c29'); grad.addColorStop(0.5, '#302b63'); grad.addColorStop(1, '#ff00ea');
-            }
+            if (magicType === 'lava') { grad.addColorStop(0, '#ff0000'); grad.addColorStop(0.5, '#ff8800'); grad.addColorStop(1, '#ffff00'); }
+            else if (magicType === 'galaxy') { grad.addColorStop(0, '#240090'); grad.addColorStop(0.5, '#7f00ff'); grad.addColorStop(1, '#e100ff'); }
+            else if (magicType === 'ocean') { grad.addColorStop(0, '#00c6ff'); grad.addColorStop(1, '#0072ff'); }
+            else if (magicType === 'forest') { grad.addColorStop(0, '#134e5e'); grad.addColorStop(1, '#71b280'); }
             return grad;
         }
-
-        // --- DRAWING ---
-        function getCoords(e) {
-            const rect = canvas.getBoundingClientRect();
-            let cx = e.clientX, cy = e.clientY;
-            if(e.touches) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
-            return [cx - rect.left, cy - rect.top];
-        }
-
-        function startPosition(e) {
-            if (currentTool === 'move') return;
-            painting = true;
-            [lastX, lastY] = getCoords(e);
-            draw(e);
-        }
-        function endPosition() { painting = false; ctx.beginPath(); }
 
         function draw(e) {
             if (!painting || currentTool === 'move') return;
             e.preventDefault();
-            const [x, y] = getCoords(e);
-
+            const [x, y] = getCanvasCoords(e);
             ctx.lineWidth = currentSize;
             ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            const style = getCurrentStyle();
+            const style = getCurrentStyle(x, y);
             ctx.strokeStyle = style; ctx.fillStyle = style;
 
-            // Effects
-            if (isDarkMode && !isMagic && currentTool !== 'eraser') {
-                ctx.shadowBlur = 10; ctx.shadowColor = solidColor;
-            } else if (isMagic) {
-                ctx.shadowBlur = 5; ctx.shadowColor = magicType === 'lava' ? 'orange' : 'purple';
-            } else { ctx.shadowBlur = 0; }
+            if (isDarkMode && !isMagic && currentTool !== 'eraser') { ctx.shadowBlur = 5; ctx.shadowColor = solidColor; } 
+            else { ctx.shadowBlur = 0; }
 
             if (currentTool === 'eraser') {
                 ctx.globalCompositeOperation = 'destination-out';
-                ctx.lineWidth = currentSize * 5; ctx.shadowBlur = 0;
+                ctx.lineWidth = currentSize * 6;
                 ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y); ctx.stroke();
                 ctx.globalCompositeOperation = 'source-over';
             } else if (currentTool === 'calligraphy') {
@@ -353,7 +576,7 @@
                 ctx.lineTo(x+dx, y+dy); ctx.lineTo(x-dx, y-dy); ctx.fill();
             } else if (currentTool === 'marker') {
                 ctx.globalAlpha = 0.5; if(isDarkMode) ctx.globalCompositeOperation = 'screen';
-                ctx.lineWidth = currentSize * 4;
+                ctx.lineWidth = currentSize * 5;
                 ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y); ctx.stroke();
                 ctx.globalAlpha = 1.0; ctx.globalCompositeOperation = 'source-over';
             } else {
@@ -361,45 +584,23 @@
             }
             [lastX, lastY] = [x, y];
         }
-
-        // --- IMAGES ---
-        function handleProblemImage(input) {
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = document.getElementById('problem-img-tag');
-                    img.src = e.target.result;
-                    // Сурет жүктелгенін күту
-                    img.onload = () => {
-                        document.getElementById('problem-area').style.display = 'flex';
-                    };
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            let cx = e.clientX, cy = e.clientY;
+            if(e.touches) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+            return [cx - rect.left, cy - rect.top];
         }
-
-        function handleFloatingImage(input) {
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = document.createElement('img');
-                    img.src = e.target.result;
-                    img.className = 'draggable-img';
-                    img.style.left = '100px'; 
-                    img.style.top = (document.getElementById('main-container').scrollTop + 100) + 'px';
-                    // CrossOrigin қосу (маңызды!)
-                    img.crossOrigin = "Anonymous";
-                    makeDraggable(img);
-                    objectsLayer.appendChild(img);
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
+        function startPosition(e) {
+            if (currentTool === 'move') return;
+            painting = true; [lastX, lastY] = getCanvasCoords(e); draw(e);
         }
-
+        function endPosition() { painting = false; ctx.beginPath(); }
+        
         function makeDraggable(elmnt) {
             let pos1=0, pos2=0, pos3=0, pos4=0;
             elmnt.onmousedown = dragMouseDown;
             function dragMouseDown(e) {
+                if (e.target.closest('.delete-obj-btn') || e.target.closest('.resize-handle')) return; // Ignore drag on controls
                 if (currentTool !== 'move') return;
                 e.preventDefault(); pos3=e.clientX; pos4=e.clientY;
                 document.onmouseup = closeDragElement; document.onmousemove = elementDrag;
@@ -414,96 +615,43 @@
             function closeDragElement() { document.onmouseup=null; document.onmousemove=null; }
         }
 
-        // --- PDF GENERATION (ТҮЗЕТІЛГЕН) ---
+        // --- PDF ---
         async function downloadPDF() {
             try {
-                // 1. Кітапхана бар ма тексеру
-                if (!window.jspdf) {
-                    alert("Қате: PDF құралы жүктелмей қалды. Интернетті тексеріп, бетті жаңартыңыз.");
-                    return;
-                }
-
-                const { jsPDF } = window.jspdf;
-                
-                // Күту режимін көрсету (курсорды өзгерту)
+                if (!window.jspdf) return alert("Жүктелуде...");
                 document.body.style.cursor = 'wait';
-
-                // 2. Уақытша Canvas
+                const { jsPDF } = window.jspdf;
                 const tempCanvas = document.createElement('canvas');
-                const w = canvas.width;
-                const h = canvas.height; 
-                tempCanvas.width = w;
-                tempCanvas.height = h;
+                const w = canvas.width; const h = canvas.height; 
+                tempCanvas.width = w; tempCanvas.height = h;
                 const tCtx = tempCanvas.getContext('2d');
-
-                // 3. Фон
                 tCtx.fillStyle = isDarkMode ? '#111827' : '#fdfbf7';
                 tCtx.fillRect(0,0,w,h);
-
-                // 4. Есеп шартын салу
-                const probArea = document.getElementById('problem-area');
-                if (probArea.style.display !== 'none') {
-                    const img = document.getElementById('problem-img-tag');
-                    if (img.src && img.complete && img.naturalHeight !== 0) {
-                        const imgW = Math.min(w * 0.9, img.naturalWidth);
-                        const imgH = (img.naturalHeight / img.naturalWidth) * imgW;
-                        const xPos = (w - imgW) / 2;
-                        const yPos = 20;
-                        
-                        tCtx.fillStyle = 'white';
-                        tCtx.fillRect(xPos - 10, yPos - 10, imgW + 20, imgH + 20);
-                        tCtx.drawImage(img, xPos, yPos, imgW, imgH);
-                    }
+                
+                // Draw Objects
+                const wrappers = objectsLayer.getElementsByClassName('object-wrapper');
+                for(let wrap of wrappers) {
+                    const img = wrap.querySelector('img');
+                    if (img) tCtx.drawImage(img, parseInt(wrap.style.left), parseInt(wrap.style.top), parseInt(wrap.style.width), parseInt(wrap.style.height));
                 }
-
-                // 5. Қосымша суреттер
-                const images = objectsLayer.getElementsByTagName('img');
-                for(let img of images) {
-                    if (img.complete && img.naturalHeight !== 0) {
-                        tCtx.drawImage(img, parseInt(img.style.left), parseInt(img.style.top), img.width, img.height);
-                    }
-                }
-
-                // 6. Қолмен жазылған бөлік
+                
                 tCtx.drawImage(canvas, 0, 0);
-
-                // 7. PDF сақтау
                 const imgData = tempCanvas.toDataURL('image/jpeg', 0.85);
-                const pdfWidth = 210; // A4
-                const pixelToMm = 210 / w;
-                const pdfHeight = h * pixelToMm;
-
-                const doc = new jsPDF({
-                    orientation: 'p',
-                    unit: 'mm',
-                    format: [pdfWidth, pdfHeight]
-                });
-
-                doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
-                doc.save('math-board-pro.pdf');
-
+                const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: [210, h * (210/w)] });
+                pdf.addImage(imgData, 'JPEG', 0, 0, 210, h * (210/w));
+                pdf.save('MathBoard_Pro.pdf');
                 document.body.style.cursor = 'default';
-
-            } catch (err) {
-                document.body.style.cursor = 'default';
-                console.error(err);
-                if (err.name === 'SecurityError') {
-                    alert("Қауіпсіздік қатесі: Браузер жергілікті файлдан PDF жасауға рұқсат етпеді. \nШешім: Файлды VS Code 'Live Server' арқылы ашыңыз.");
-                } else {
-                    alert("Қате шықты: " + err.message);
-                }
-            }
+            } catch (e) { console.error(e); alert("PDF қатесі."); document.body.style.cursor = 'default'; }
         }
 
         function toggleDarkMode() {
             isDarkMode = !isDarkMode;
             contentWrapper.classList.toggle('dark-mode');
-            if(solidColor === '#1e293b' || solidColor === '#ffffff') {
-                setSolidColor(isDarkMode ? '#ffffff' : '#1e293b');
-                document.getElementById('colorPicker').value = solidColor;
-            }
         }
-
+        function toggleGrid() {
+            isGridMode = !isGridMode;
+            contentWrapper.classList.toggle('grid-mode');
+        }
         function extendCanvas() {
             const temp = document.createElement('canvas');
             temp.width = canvas.width; temp.height = canvas.height;
@@ -512,16 +660,13 @@
             contentWrapper.style.minHeight = canvas.height + "px";
             ctx.drawImage(temp, 0, 0);
         }
-
         function clearCanvas() {
             if(confirm('Тазалау?')) {
                 ctx.clearRect(0,0, canvas.width, canvas.height);
                 objectsLayer.innerHTML = '';
-                document.getElementById('problem-area').style.display = 'none';
             }
         }
 
-        // Listeners
         canvas.addEventListener('mousedown', startPosition);
         window.addEventListener('mouseup', endPosition);
         canvas.addEventListener('mousemove', draw);
