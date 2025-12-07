@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathBoard Pro - Final</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Nunito:wght@400;600;700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background-color: #f3f4f6;
+            user-select: none;
+        }
+
+        /* TOGGLE BUTTON (КӨЗ) */
+        .toggle-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 45px; height: 45px;
+            background: white;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            z-index: 200; /* Панельден жоғары */
+            color: #4b5563;
+            transition: all 0.3s;
+        }
+        .toggle-btn:hover { background: #f3f4f6; transform: scale(1.1); }
+
+        /* TOOLBAR ANIMATION */
+        .glass-toolbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            z-index: 100;
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55), opacity 0.3s;
+        }
+        
+        /* Скрыть етілген кезде */
+        .glass-toolbar.hidden-panel {
+            transform: translate(-50%, -200%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #main-container {
+            width: 100vw;
+            height: 100vh;
+            overflow-y: auto; /* Скролл бар */
+            position: relative;
+        }
+
+        #content-wrapper {
+            position: relative;
+            width: 100%;
+            min-height: 100vh;
+            background-color: #fdfbf7; 
+            background-image: 
+                linear-gradient(#e1e4e8 1px, transparent 1px),
+                linear-gradient(90deg, #e1e4e8 1px, transparent 1px);
+            background-size: 40px 40px;
+            transition: background 0.5s;
+            padding-bottom: 100px; /* Төменгі батырмаға орын */
+        }
+
+        #content-wrapper.dark-mode {
+            background-color: #111827;
+            background-image: 
+                linear-gradient(#1f2937 1px, transparent 1px),
+                linear-gradient(90deg, #1f2937 1px, transparent 1px);
+        }
+
+        /* ЕСЕП ШАРТЫ */
+        #problem-area {
+            width: 100%;
+            display: none;
+            justify-content: center;
+            padding-top: 20px;
+            padding-bottom: 20px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .problem-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            max-width: 90%;
+            position: relative;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .problem-card img {
+            max-width: 100%; height: auto;
+            border-radius: 4px; display: block;
+        }
+
+        .pin-icon {
+            position: absolute; top: -15px; left: 50%;
+            transform: translateX(-50%); color: #ef4444;
+            font-size: 24px; z-index: 10;
+        }
+
+        /* LAYERS */
+        #objects-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 5; pointer-events: none;
+        }
+        .draggable-img {
+            position: absolute; cursor: grab;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-width: 500px; pointer-events: auto;
+        }
+        .draggable-img:hover { border: 2px dashed #3b82f6; }
+
+        canvas {
+            display: block; position: absolute; top: 0; left: 0; z-index: 10;
+        }
+        .move-mode canvas { pointer-events: none; }
+
+        /* EXTEND BUTTON - ЕҢ АСТЫНДА */
+        .extend-container {
+            position: absolute;
+            bottom: 30px;
+            left: 0; 
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        .extend-btn {
+            padding: 10px 25px;
+            background: #3b82f6; color: white; border-radius: 30px;
+            font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+            transition: transform 0.2s;
+        }
+        .extend-btn:hover { transform: scale(1.05); }
+
+        /* Button styles & Colors */
+        .tool-btn.active { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; transform: translateY(-2px); }
+        .lava-btn { background: linear-gradient(45deg, #ff0000, #ffae00); border: 2px solid white; }
+        .galaxy-btn { background: linear-gradient(45deg, #240090, #ff00ea); border: 2px solid white; }
+        
+        .size-box {
+            background: #f1f5f9; padding: 4px; border-radius: 8px;
+            display: flex; align-items: center; gap: 8px; font-weight: bold; color: #334155;
+        }
+        .size-btn { width: 24px; height: 24px; background: white; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <button onclick="togglePanel()" class="toggle-btn" title="Панельді жасыру/көрсету">
+        <i class="fas fa-eye" id="toggle-icon"></i>
+    </button>
+
+    <div id="toolbar" class="glass-toolbar fixed top-6 left-1/2 transform -translate-x-1/2 px-4 py-2 rounded-2xl flex items-center gap-3 overflow-x-auto max-w-[95vw]">
+        
+        <button onclick="toggleDarkMode()" id="btn-theme" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100"><i class="fas fa-moon"></i></button>
+
+        <div class="w-px h-8 bg-gray-300 mx-1"></div>
+
+        <button onclick="setTool('move')" id="btn-move" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-blue-600" title="Жылжыту"><i class="fas fa-arrows-alt"></i></button>
+
+        <div class="w-px h-8 bg-gray-300 mx-1"></div>
+
+        <div class="flex gap-1">
+            <button onclick="setTool('pen')" id="btn-pen" class="tool-btn active w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-blue-600"><i class="fas fa-pen"></i></button>
+            <button onclick="setTool('calligraphy')" id="btn-calligraphy" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-purple-600"><i class="fas fa-pen-nib"></i></button>
+            <button onclick="setTool('marker')" id="btn-marker" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-yellow-600"><i class="fas fa-highlighter"></i></button>
+            <button onclick="setTool('eraser')" id="btn-eraser" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:text-red-500"><i class="fas fa-eraser"></i></button>
+        </div>
+
+        <div class="w-px h-8 bg-gray-300 mx-1"></div>
+
+        <div class="size-box">
+            <button class="size-btn" onclick="changeSize(-1)">-</button>
+            <span id="sizeDisplay" class="w-4 text-center">3</span>
+            <button class="size-btn" onclick="changeSize(1)">+</button>
+        </div>
+
+        <div class="w-px h-8 bg-gray-300 mx-1"></div>
+
+        <div class="flex items-center gap-2">
+            <input type="color" id="colorPicker" value="#1e293b" onchange="setSolidColor(this.value)" class="w-8 h-8 rounded-full border border-gray-300 cursor-pointer">
+            <button class="lava-btn w-6 h-6 rounded-full" onclick="setMagicColor('lava')"></button>
+            <button class="galaxy-btn w-6 h-6 rounded-full" onclick="setMagicColor('galaxy')"></button>
+        </div>
+
+        <div class="w-px h-8 bg-gray-300 mx-1"></div>
+
+        <label class="tool-btn px-3 h-10 rounded-lg flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-100 font-bold text-xs gap-2 cursor-pointer border border-indigo-200">
+            <i class="fas fa-file-image text-lg"></i> <span>Есеп</span>
+            <input type="file" accept="image/*" class="hidden" onchange="handleProblemImage(this)">
+        </label>
+
+        <div class="flex gap-1">
+            <label class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer">
+                <i class="fas fa-image"></i>
+                <input type="file" accept="image/*" class="hidden" onchange="handleFloatingImage(this)">
+            </label>
+            <button onclick="downloadPDF()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-red-600 bg-red-50 hover:bg-red-100" title="PDF Жүктеу"><i class="fas fa-file-pdf"></i></button>
+            <button onclick="clearCanvas()" class="tool-btn w-10 h-10 rounded-lg flex items-center justify-center text-red-500 hover:bg-red-50"><i class="fas fa-trash-alt"></i></button>
+        </div>
+    </div>
+
+    <div id="main-container">
+        <div id="content-wrapper">
+            <div id="problem-area">
+                <div class="problem-card">
+                    <i class="fas fa-thumbtack pin-icon"></i>
+                    <img id="problem-img-tag" src="" alt="Есеп">
+                </div>
+            </div>
+
+            <div id="objects-layer"></div>
+            <canvas id="whiteboard"></canvas>
+            
+            <div class="extend-container">
+                <button onclick="extendCanvas()" class="extend-btn">
+                    <i class="fas fa-arrow-down mr-2"></i> Тақтаны ұзарту
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('whiteboard');
+        const ctx = canvas.getContext('2d');
+        const contentWrapper = document.getElementById('content-wrapper');
+        const objectsLayer = document.getElementById('objects-layer');
+        const sizeDisplay = document.getElementById('sizeDisplay');
+        const toolbar = document.getElementById('toolbar');
+        const toggleIcon = document.getElementById('toggle-icon');
+        
+        let painting = false;
+        let currentTool = 'pen';
+        let currentSize = 3; 
+        let isDarkMode = false;
+        let lastX = 0, lastY = 0;
+        let isMagic = false;
+        let magicType = ''; 
+        let solidColor = '#1e293b';
+
+        // Бастапқы орнату
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            if(canvas.height < window.innerHeight) {
+                 canvas.height = window.innerHeight;
+            }
+        }
+        window.onload = resizeCanvas;
+        window.onresize = () => {};
+
+        // --- PANEL TOGGLE ---
+        function togglePanel() {
+            toolbar.classList.toggle('hidden-panel');
+            toggleIcon.className = toolbar.classList.contains('hidden-panel') ? 'fas fa-eye-slash' : 'fas fa-eye';
+        }
+
+        // --- TOOLS ---
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            const btn = document.getElementById(`btn-${tool}`);
+            if(btn) btn.classList.add('active');
+
+            if (tool === 'move') {
+                contentWrapper.classList.add('move-mode');
+                canvas.style.cursor = 'default';
+            } else {
+                contentWrapper.classList.remove('move-mode');
+                canvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
+            }
+        }
+
+        function changeSize(delta) {
+            currentSize += delta;
+            if (currentSize < 1) currentSize = 1;
+            if (currentSize > 6) currentSize = 6;
+            sizeDisplay.innerText = currentSize;
+        }
+
+        function setSolidColor(val) { isMagic = false; solidColor = val; }
+        function setMagicColor(type) { isMagic = true; magicType = type; if(currentTool==='eraser'||currentTool==='move') setTool('pen'); }
+
+        function getCurrentStyle() {
+            if (!isMagic) return solidColor;
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            if (magicType === 'lava') {
+                grad.addColorStop(0, '#ff0000'); grad.addColorStop(0.5, '#ff8800'); grad.addColorStop(1, '#ffff00');
+            } else {
+                grad.addColorStop(0, '#0f0c29'); grad.addColorStop(0.5, '#302b63'); grad.addColorStop(1, '#ff00ea');
+            }
+            return grad;
+        }
+
+        // --- DRAWING ---
+        function getCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            let cx = e.clientX, cy = e.clientY;
+            if(e.touches) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+            return [cx - rect.left, cy - rect.top];
+        }
+
+        function startPosition(e) {
+            if (currentTool === 'move') return;
+            painting = true;
+            [lastX, lastY] = getCoords(e);
+            draw(e);
+        }
+        function endPosition() { painting = false; ctx.beginPath(); }
+
+        function draw(e) {
+            if (!painting || currentTool === 'move') return;
+            e.preventDefault();
+            const [x, y] = getCoords(e);
+
+            ctx.lineWidth = currentSize;
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const style = getCurrentStyle();
+            ctx.strokeStyle = style; ctx.fillStyle = style;
+
+            // Effects
+            if (isDarkMode && !isMagic && currentTool !== 'eraser') {
+                ctx.shadowBlur = 10; ctx.shadowColor = solidColor;
+            } else if (isMagic) {
+                ctx.shadowBlur = 5; ctx.shadowColor = magicType === 'lava' ? 'orange' : 'purple';
+            } else { ctx.shadowBlur = 0; }
+
+            if (currentTool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.lineWidth = currentSize * 5; ctx.shadowBlur = 0;
+                ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y); ctx.stroke();
+                ctx.globalCompositeOperation = 'source-over';
+            } else if (currentTool === 'calligraphy') {
+                const angle = Math.PI / 4; const half = currentSize;
+                const dx = Math.cos(angle)*half; const dy = Math.sin(angle)*half;
+                ctx.beginPath(); ctx.moveTo(lastX-dx, lastY-dy); ctx.lineTo(lastX+dx, lastY+dy);
+                ctx.lineTo(x+dx, y+dy); ctx.lineTo(x-dx, y-dy); ctx.fill();
+            } else if (currentTool === 'marker') {
+                ctx.globalAlpha = 0.5; if(isDarkMode) ctx.globalCompositeOperation = 'screen';
+                ctx.lineWidth = currentSize * 4;
+                ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y); ctx.stroke();
+                ctx.globalAlpha = 1.0; ctx.globalCompositeOperation = 'source-over';
+            } else {
+                ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y); ctx.stroke();
+            }
+            [lastX, lastY] = [x, y];
+        }
+
+        // --- IMAGES ---
+        function handleProblemImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.getElementById('problem-img-tag');
+                    img.src = e.target.result;
+                    // Сурет жүктелгенін күту
+                    img.onload = () => {
+                        document.getElementById('problem-area').style.display = 'flex';
+                    };
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function handleFloatingImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.className = 'draggable-img';
+                    img.style.left = '100px'; 
+                    img.style.top = (document.getElementById('main-container').scrollTop + 100) + 'px';
+                    // CrossOrigin қосу (маңызды!)
+                    img.crossOrigin = "Anonymous";
+                    makeDraggable(img);
+                    objectsLayer.appendChild(img);
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function makeDraggable(elmnt) {
+            let pos1=0, pos2=0, pos3=0, pos4=0;
+            elmnt.onmousedown = dragMouseDown;
+            function dragMouseDown(e) {
+                if (currentTool !== 'move') return;
+                e.preventDefault(); pos3=e.clientX; pos4=e.clientY;
+                document.onmouseup = closeDragElement; document.onmousemove = elementDrag;
+            }
+            function elementDrag(e) {
+                e.preventDefault();
+                pos1 = pos3 - e.clientX; pos2 = pos4 - e.clientY;
+                pos3 = e.clientX; pos4 = e.clientY;
+                elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+                elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+            }
+            function closeDragElement() { document.onmouseup=null; document.onmousemove=null; }
+        }
+
+        // --- PDF GENERATION (ТҮЗЕТІЛГЕН) ---
+        async function downloadPDF() {
+            try {
+                // 1. Кітапхана бар ма тексеру
+                if (!window.jspdf) {
+                    alert("Қате: PDF құралы жүктелмей қалды. Интернетті тексеріп, бетті жаңартыңыз.");
+                    return;
+                }
+
+                const { jsPDF } = window.jspdf;
+                
+                // Күту режимін көрсету (курсорды өзгерту)
+                document.body.style.cursor = 'wait';
+
+                // 2. Уақытша Canvas
+                const tempCanvas = document.createElement('canvas');
+                const w = canvas.width;
+                const h = canvas.height; 
+                tempCanvas.width = w;
+                tempCanvas.height = h;
+                const tCtx = tempCanvas.getContext('2d');
+
+                // 3. Фон
+                tCtx.fillStyle = isDarkMode ? '#111827' : '#fdfbf7';
+                tCtx.fillRect(0,0,w,h);
+
+                // 4. Есеп шартын салу
+                const probArea = document.getElementById('problem-area');
+                if (probArea.style.display !== 'none') {
+                    const img = document.getElementById('problem-img-tag');
+                    if (img.src && img.complete && img.naturalHeight !== 0) {
+                        const imgW = Math.min(w * 0.9, img.naturalWidth);
+                        const imgH = (img.naturalHeight / img.naturalWidth) * imgW;
+                        const xPos = (w - imgW) / 2;
+                        const yPos = 20;
+                        
+                        tCtx.fillStyle = 'white';
+                        tCtx.fillRect(xPos - 10, yPos - 10, imgW + 20, imgH + 20);
+                        tCtx.drawImage(img, xPos, yPos, imgW, imgH);
+                    }
+                }
+
+                // 5. Қосымша суреттер
+                const images = objectsLayer.getElementsByTagName('img');
+                for(let img of images) {
+                    if (img.complete && img.naturalHeight !== 0) {
+                        tCtx.drawImage(img, parseInt(img.style.left), parseInt(img.style.top), img.width, img.height);
+                    }
+                }
+
+                // 6. Қолмен жазылған бөлік
+                tCtx.drawImage(canvas, 0, 0);
+
+                // 7. PDF сақтау
+                const imgData = tempCanvas.toDataURL('image/jpeg', 0.85);
+                const pdfWidth = 210; // A4
+                const pixelToMm = 210 / w;
+                const pdfHeight = h * pixelToMm;
+
+                const doc = new jsPDF({
+                    orientation: 'p',
+                    unit: 'mm',
+                    format: [pdfWidth, pdfHeight]
+                });
+
+                doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                doc.save('math-board-pro.pdf');
+
+                document.body.style.cursor = 'default';
+
+            } catch (err) {
+                document.body.style.cursor = 'default';
+                console.error(err);
+                if (err.name === 'SecurityError') {
+                    alert("Қауіпсіздік қатесі: Браузер жергілікті файлдан PDF жасауға рұқсат етпеді. \nШешім: Файлды VS Code 'Live Server' арқылы ашыңыз.");
+                } else {
+                    alert("Қате шықты: " + err.message);
+                }
+            }
+        }
+
+        function toggleDarkMode() {
+            isDarkMode = !isDarkMode;
+            contentWrapper.classList.toggle('dark-mode');
+            if(solidColor === '#1e293b' || solidColor === '#ffffff') {
+                setSolidColor(isDarkMode ? '#ffffff' : '#1e293b');
+                document.getElementById('colorPicker').value = solidColor;
+            }
+        }
+
+        function extendCanvas() {
+            const temp = document.createElement('canvas');
+            temp.width = canvas.width; temp.height = canvas.height;
+            temp.getContext('2d').drawImage(canvas, 0,0);
+            canvas.height += window.innerHeight;
+            contentWrapper.style.minHeight = canvas.height + "px";
+            ctx.drawImage(temp, 0, 0);
+        }
+
+        function clearCanvas() {
+            if(confirm('Тазалау?')) {
+                ctx.clearRect(0,0, canvas.width, canvas.height);
+                objectsLayer.innerHTML = '';
+                document.getElementById('problem-area').style.display = 'none';
+            }
+        }
+
+        // Listeners
+        canvas.addEventListener('mousedown', startPosition);
+        window.addEventListener('mouseup', endPosition);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('touchstart', (e)=>{e.preventDefault(); startPosition(e)});
+        window.addEventListener('touchend', endPosition);
+        canvas.addEventListener('touchmove', (e)=>{e.preventDefault(); draw(e)});
+    </script>
+</body>
+</html>
